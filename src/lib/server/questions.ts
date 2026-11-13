@@ -17,6 +17,7 @@ export const QuestionIn = z
     subject: z.string().max(60).nullable().optional(),
     topic: z.string().max(80).nullable().optional(),
     notes: z.string().max(500).optional(),
+    tagSource: z.enum(["auto", "manual"]).optional(),
   })
   .refine((q) => isValidTag(q.subject, q.topic), { message: "unknown subject/topic" });
 
@@ -39,6 +40,7 @@ export function upsertOp(paperId: string, number: number, q: QuestionInput) {
   if (q.notes !== undefined) set.notes = q.notes;
   if (q.subject !== undefined) set.subject = q.subject;
   if (q.topic !== undefined) set.topic = q.topic;
+  if (q.tagSource !== undefined) set.tagSource = q.tagSource;
   if (q.subject !== undefined || q.topic !== undefined) set.inSyllabus2027 = inSyllabus2027(q.subject, q.topic);
   return {
     updateOne: {

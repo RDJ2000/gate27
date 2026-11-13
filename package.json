@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "dev:mongo": "tsx scripts/dev-mongo.mts",
-    "db:init": "tsx scripts/db-init.mts"
+    "db:init": "tsx scripts/db-init.mts",
+    "extract": "tsx scripts/extract.mts"
   },
   "dependencies": {
     "dexie": "^4.4.7",
@@ -23,6 +24,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "^1.1.1",
     "@playwright/test": "^1.65.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.6",

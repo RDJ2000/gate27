@@ -29,6 +29,7 @@ interface QDoc {
   label?: string;
   subject?: string | null;
   topic?: string | null;
+  tagSource?: "auto" | "manual";
 }
 interface Draft {
   regions: Region[];
@@ -37,6 +38,7 @@ interface Draft {
   section: Section;
   subject: string | null;
   topic: string | null;
+  tagSource: "auto" | "manual" | undefined;
   fromSuggestion: boolean;
 }
 
@@ -59,10 +61,10 @@ const KEYS = [
 
 function draftFor(paper: Paper, n: number, saved: QDoc | undefined, suggestion: Region[] | undefined): Draft {
   if (saved) {
-    return { regions: saved.regions, type: saved.type, marks: saved.marks, section: saved.section, subject: saved.subject ?? null, topic: saved.topic ?? null, fromSuggestion: false };
+    return { regions: saved.regions, type: saved.type, marks: saved.marks, section: saved.section, subject: saved.subject ?? null, topic: saved.topic ?? null, tagSource: saved.tagSource, fromSuggestion: false };
   }
-  const d = paper.kind === "official" ? defaultsFor(paper.format, n) : { section: "CS" as Section, marks: 1 as const };
-  return { regions: suggestion ?? [], type: "MCQ", marks: d.marks, section: d.section, subject: d.section === "GA" ? "Aptitude" : null, topic: null, fromSuggestion: !!suggestion };
+  const d = paper.kind === "official" && n >= 1 && n <= 65 ? defaultsFor(paper.format, n) : { section: "CS" as Section, marks: 1 as const };
+  return { regions: suggestion ?? [], type: "MCQ", marks: d.marks, section: d.section, subject: d.section === "GA" ? "Aptitude" : null, topic: null, tagSource: undefined, fromSuggestion: !!suggestion };
 }
 
 export function MarkClient({ paperId }: { paperId: string }) {
@@ -104,7 +106,7 @@ export function MarkClient({ paperId }: { paperId: string }) {
     let dead = false;
     let opened: PDFDocumentProxy | null = null;
     load()
-      .then(async ({ rec, qs }) => {
+      .then(async ({ p, rec, qs }) => {
         if (dead || !rec) return;
         opened = await openPdf(rec.blob);
         const sizes = await pageSizes(opened);
@@ -113,8 +115,9 @@ export function MarkClient({ paperId }: { paperId: string }) {
         setDoc(opened);
         const done = new Set(qs.filter((q) => q.regions?.length).map((q) => q.number));
         let first = 1;
+        const limit = p.kind === "custom" ? 200 : 65;
         while (done.has(first)) first++;
-        setCur(Math.min(first, 200));
+        setCur(first > limit ? 1 : first); // everything saved: start from the top
         initDone.current = true;
       })
       .catch((e) => setErr(e instanceof Error ? e.message : "Failed to load"));
@@ -203,6 +206,7 @@ export function MarkClient({ paperId }: { paperId: string }) {
           regions: draft.regions,
           subject: draft.subject,
           topic: draft.topic,
+          ...(draft.subject ? { tagSource: draft.tagSource ?? "manual" } : {}),
           ...(paper.kind === "official" ? (() => { const l = defaultsFor(paper.format, cur).label; return l ? { label: l } : {}; })() : {}),
         };
         const res = await fetch(`/api/papers/${encodeURIComponent(paperId)}/questions/${cur}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -255,7 +259,7 @@ export function MarkClient({ paperId }: { paperId: string }) {
   }, [paper, suggest, saved, max, paperId, load]);
 
   const pickedTag = useCallback((o: TagOption) => {
-    patch({ subject: o.subject, topic: o.topic });
+    patch({ subject: o.subject, topic: o.topic, tagSource: "manual" });
     setPickTag(false);
   }, [patch]);
 

@@ -107,13 +107,13 @@ describe("suggestQuestions", () => {
     expect(s.map((x) => x.number)).toEqual([1, 2, 3, 4]);
     expect(s[0].regions).toHaveLength(1);
     expect(s[0].regions[0].y).toBeCloseTo(0.096, 3);
-    expect(s[0].regions[0].y + s[0].regions[0].h).toBeCloseTo(0.396, 3);
+    expect(s[0].regions[0].y + s[0].regions[0].h).toBeCloseTo(0.386, 3);
     // Q.3 starts on page 1 and continues on page 2 until Q.4
     expect(s[2].regions.map((r) => r.page)).toEqual([1, 2]);
     expect(s[2].regions[1].y).toBeCloseTo(0.055, 3);
-    expect(s[2].regions[1].y + s[2].regions[1].h).toBeCloseTo(0.296, 3);
+    expect(s[2].regions[1].y + s[2].regions[1].h).toBeCloseTo(0.286, 3);
     // last question runs to the bottom margin
-    expect(s[3].regions[0].y + s[3].regions[0].h).toBeCloseTo(0.94, 3);
+    expect(s[3].regions[0].y + s[3].regions[0].h).toBeCloseTo(0.915, 3);
   });
   it("skips an empty tail region when the next label is at the top of the next page", () => {
     const s = suggestQuestions([pageOf(1, [["Q.1", 0.1]]), pageOf(2, [["Q.2", 0.056]])], "q65");
@@ -135,5 +135,26 @@ describe("suggestQuestions", () => {
   });
   it("returns nothing when no labels exist", () => {
     expect(suggestQuestions([pageOf(1, [])], "q65")).toEqual([]);
+  });
+});
+
+describe("suggestQuestions on real-world headings", () => {
+  it("ignores section headings like 'Q.1 – Q.5 Carry ONE mark Each' (single run and split runs) and the page footer", () => {
+    const p: PageText = {
+      page: 1,
+      items: [
+        { str: "Q.1 – Q.5 Carry ONE mark Each", x: 0.121, y: 0.115, w: 0.4, h: 0.012 },
+        { str: "Q.6", x: 0.13, y: 0.14, w: 0.04, h: 0.012 },
+        { str: "–", x: 0.2, y: 0.14, w: 0.01, h: 0.012 },
+        { str: "Q.10 Carry TWO marks Each", x: 0.22, y: 0.14, w: 0.3, h: 0.012 },
+        { str: "Q.1", x: 0.13, y: 0.2, w: 0.04, h: 0.012 },
+        { str: "text", x: 0.2, y: 0.2, w: 0.1, h: 0.012 },
+        { str: "Q.2", x: 0.13, y: 0.5, w: 0.04, h: 0.012 },
+        { str: "Page 1 of 36", x: 0.45, y: 0.925, w: 0.1, h: 0.012 },
+      ],
+    };
+    const s = suggestQuestions([p], "q65");
+    expect(s.map((x) => x.number)).toEqual([1, 2]);
+    expect(s[1].regions[0].y + s[1].regions[0].h).toBeLessThanOrEqual(0.915 + 1e-9);
   });
 });

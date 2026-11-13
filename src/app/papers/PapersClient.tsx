@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { linkState } from "@/core/link";
+import { ImportFile } from "@/core/importFile";
 import { UNSEEN_UNTIL } from "@/core/papers";
 import { linkedPapers, requestPersistence, type PdfRec } from "@/lib/local/db";
 import { analyzeFile, commitLink, type Analyzed } from "@/lib/local/link";
@@ -39,6 +40,8 @@ export function PapersClient() {
   const [dragging, setDragging] = useState(false);
   const [customTitle, setCustomTitle] = useState("");
   const picker = useRef<HTMLInputElement>(null);
+  const importPicker = useRef<HTMLInputElement>(null);
+  const [importLog, setImportLog] = useState<{ ok: boolean; text: string }[]>([]);
   const targetPaper = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -108,6 +111,37 @@ export function PapersClient() {
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Import paper.json files made by `npm run extract`: only regions, keys, tags and the file hash are sent. */
+  async function handleImport(files: File[]) {
+    setBusy(true);
+    const lines: { ok: boolean; text: string }[] = [];
+    for (const f of files) {
+      try {
+        const parsed = ImportFile.safeParse(JSON.parse(await f.text()));
+        if (!parsed.success) {
+          lines.push({ ok: false, text: `${f.name}: not a paper.json from the extractor (${parsed.error.issues[0]?.path.join(".")}: ${parsed.error.issues[0]?.message})` });
+          continue;
+        }
+        const res = await fetch("/api/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(parsed.data) });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          lines.push({ ok: false, text: `${parsed.data.paperId}: ${body.error ?? res.status}` });
+          continue;
+        }
+        const issues = parsed.data.issues?.length ? `, ${parsed.data.issues.length} extractor issue(s)` : "";
+        lines.push({
+          ok: true,
+          text: `${parsed.data.paperId}: ${body.questions} questions, ${body.keys} keys, ${body.tagsApplied} auto-tags${body.tagsKeptManual ? `, ${body.tagsKeptManual} manual tags kept` : ""}${body.regionsKept ? `, ${body.regionsKept} existing regions kept` : ""}${issues}${body.hashChanged ? ". The file hash changed: re-link this paper." : ""}`,
+        });
+      } catch {
+        lines.push({ ok: false, text: `${f.name}: could not read this file as JSON` });
+      }
+    }
+    setImportLog((l) => [...lines, ...l].slice(0, 20));
+    await refresh();
+    setBusy(false);
   }
 
   async function addCustom(e: React.FormEvent) {
@@ -276,6 +310,38 @@ export function PapersClient() {
           ))}
         </section>
       )}
+
+      <section className="space-y-2" aria-label="Import extracted data">
+        <h2 className="font-semibold">Import extracted data</h2>
+        <p className="muted text-xs">
+          Run <code>npm run extract</code> on your PDFs, then choose the <code>paper.json</code> files here. Only regions, answer keys, tags and file hashes are
+          saved; question text and images stay on your machine.
+        </p>
+        <input
+          ref={importPicker}
+          type="file"
+          accept="application/json,.json"
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])];
+            e.target.value = "";
+            void handleImport(files);
+          }}
+        />
+        <button className="rounded border px-3 py-1 text-sm" style={{ borderColor: "var(--border)" }} disabled={busy} onClick={() => importPicker.current?.click()}>
+          Choose paper.json files…
+        </button>
+        {importLog.length > 0 && (
+          <ul className="text-xs" aria-live="polite">
+            {importLog.map((l, i) => (
+              <li key={i} style={{ color: l.ok ? "#1e8e3e" : "#c0392b" }}>
+                {l.text}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="space-y-2" aria-label="Official papers">
         <h2 className="font-semibold">
