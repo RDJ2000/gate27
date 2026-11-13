@@ -94,6 +94,7 @@ export const PrepareIn = z.discriminatedUnion("mode", [
     n: z.number().int().min(1).max(65),
     minutes: z.number().int().min(1).max(300),
     subject: z.string().max(60).nullable().optional(),
+    subjects: z.array(z.string().max(60)).max(12).optional(),
     topics: z.array(z.string().max(80)).max(30).optional(),
     includeLocked: z.boolean().optional(),
     includeOutOfSyllabus: z.boolean().optional(),
@@ -202,6 +203,7 @@ export async function prepareDrill(db: Db, input: Extract<PrepareInput, { mode: 
   const pick = pickDrill(candidates, {
     n: input.n,
     subject: input.subject ?? null,
+    subjects: input.subjects,
     topics: input.topics,
     includeLocked: input.includeLocked,
     includeOutOfSyllabus: input.includeOutOfSyllabus,
@@ -216,7 +218,7 @@ export async function prepareDrill(db: Db, input: Extract<PrepareInput, { mode: 
   const docs = await db.collection("questions").find({ _id: { $in: pick.qids as never[] } }).toArray();
   const byId = new Map(docs.map((d) => [String(d._id), d]));
   const qsnap = pick.qids.map((id) => byId.get(id)).filter(Boolean).map((d) => snapFromDoc(d!));
-  const label = input.title ?? (input.subject ? `${input.subject}${input.topics?.length ? `: ${input.topics.slice(0, 3).join(", ")}` : ""}` : "Mixed");
+  const label = input.title ?? (input.subjects?.length ? input.subjects.join(" + ") : input.subject ? `${input.subject}${input.topics?.length ? `: ${input.topics.slice(0, 3).join(", ")}` : ""}` : "Mixed");
   return insertPrepared(db, {
     kind: input.kind,
     title: `${input.kind === "weekly" ? "Weekly test" : input.kind === "sprint" ? "Sprint" : input.kind === "subject" ? "Subject test" : input.kind === "resolve" ? "Re-solve" : "Drill"}: ${label}`,

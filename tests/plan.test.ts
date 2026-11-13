@@ -69,8 +69,8 @@ describe("plan generation", () => {
     expect(byDate["2026-12-30"].study.weakest).toBe(1);
   });
   it("weekly test scope covers topics so far only", () => {
-    expect(byDate["2026-11-15"].sittings[0].topics).toEqual(["pointers", "recursion", "stacks", "queues", "linked lists"]);
-    expect(byDate["2026-12-06"].sittings[0].topics).toContain("transactions");
+    expect(byDate["2026-11-15"].sittings[0].topics).toEqual(["Pointers", "Recursion", "Stacks", "Queues", "Linked lists"]);
+    expect(byDate["2026-12-06"].sittings[0].topics).toContain("Transactions and concurrency");
   });
   it("phase 3: re-solve and weakest sprint after each paper", () => {
     for (const date of ["2027-01-16", "2027-01-18", "2027-02-01"]) {
@@ -95,5 +95,18 @@ describe("todayIn", () => {
   it("uses the Asia/Kolkata calendar day, not UTC", () => {
     expect(todayIn("Asia/Kolkata", new Date("2026-11-13T20:00:00Z"))).toBe("2026-11-14");
     expect(todayIn("Asia/Kolkata", new Date("2026-11-13T18:00:00Z"))).toBe("2026-11-13");
+  });
+});
+
+import { isValidTag } from "@/core/syllabus";
+
+describe("plan topics are real syllabus topics", () => {
+  it("every topic in every sitting spec exists under its subject", () => {
+    for (const d of plan) {
+      for (const s of d.sittings) {
+        for (const tp of s.topics ?? []) expect(isValidTag(s.subject ?? null, tp), `${d.date} ${s.label}: ${s.subject} / ${tp}`).toBe(true);
+      }
+      for (const tp of d.study.topics ?? []) expect(isValidTag(d.study.subject ?? null, tp), `${d.date} study ${tp}`).toBe(true);
+    }
   });
 });

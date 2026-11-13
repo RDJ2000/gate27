@@ -22,6 +22,8 @@ export function paperUnlocked(paperId: string, today: string): boolean {
 export interface PickOptions {
   n: number;
   subject?: string | null;
+  /** Several subjects at once (for example the two weakest). Used instead of `subject` when given. */
+  subjects?: string[];
   topics?: string[];
   /** Ignore the unseen-paper lock (the caller has warned the user). */
   includeLocked?: boolean;
@@ -84,7 +86,8 @@ export function pickDrill(all: Candidate[], o: PickOptions): PickResult {
   if (lockedExcluded.size) notes.push(`Left out ${[...lockedExcluded].sort().join(", ")} (kept unseen until their full-paper date).`);
   if (o.includeLocked) notes.push("Locked papers are included: questions from a paper you have not sat yet will be seen early.");
 
-  if (o.subject) pool = pool.filter((c) => c.subject === o.subject);
+  if (o.subjects?.length) pool = pool.filter((c) => c.subject !== null && o.subjects!.includes(c.subject));
+  else if (o.subject) pool = pool.filter((c) => c.subject === o.subject);
   const subjectPool = pool;
 
   const order = (list: Candidate[]) =>

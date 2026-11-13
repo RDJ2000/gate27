@@ -67,17 +67,70 @@ export const dowOf = (date: string) => DOW[new Date(`${date}T00:00:00Z`).getUTCD
 
 interface P1 {
   subject: string;
+  /** Human label, e.g. "pointers, recursion". */
+  label: string;
+  /** Syllabus topic names this day covers (what drills filter on). */
   topics: string[];
   block: number;
   testScope?: string; // Sunday weekly test scope label
 }
 
-const t = (subject: string, block: number, topics: string, testScope?: string): P1 => ({
-  subject,
-  block,
-  topics: topics.split(",").map((x) => x.trim()),
-  testScope,
-});
+/** Plan wording to the syllabus topic names used on questions. */
+const SYL: Record<string, string[]> = {
+  "pointers, recursion": ["Pointers", "Recursion"],
+  "stacks, queues": ["Stacks", "Queues"],
+  "linked lists": ["Linked lists"],
+  trees: ["Trees"],
+  BSTs: ["BSTs"],
+  heaps: ["Heaps"],
+  "pointers, recursion, stacks, queues, linked lists, trees, BSTs, heaps": ["Pointers", "Recursion", "Stacks", "Queues", "Linked lists", "Trees", "BSTs", "Heaps"],
+  "complexity, recurrences": ["Complexity", "Recurrences"],
+  "sorting, searching": ["Sorting", "Searching"],
+  hashing: ["Hashing"],
+  greedy: ["Greedy"],
+  "divide and conquer": ["Divide and conquer"],
+  "dynamic programming": ["Dynamic programming"],
+  "graph algorithms": ["Graph algorithms"],
+  processes: ["Processes"],
+  scheduling: ["Scheduling"],
+  synchronization: ["Synchronization"],
+  deadlock: ["Deadlock"],
+  "memory management": ["Memory management"],
+  "virtual memory": ["Virtual memory"],
+  "file systems": ["File systems"],
+  "ER, relational model, algebra": ["ER model", "Relational model", "Relational algebra"],
+  "SQL, normalization": ["SQL", "Normalization"],
+  "indexing, transactions": ["Indexing", "Transactions and concurrency"],
+  "K-maps, tabular method": ["K-maps", "Tabular method"],
+  "combinational circuits": ["Combinational circuits"],
+  "sequential circuits": ["Sequential circuits"],
+  "number representation": ["Number representation"],
+  "addressing modes, ALU": ["Addressing modes", "ALU and number representation"],
+  "control unit, I/O": ["Control unit", "I/O interface"],
+  "cache and memory hierarchy, pipelining": ["Cache", "Memory hierarchy", "Pipelining"],
+  "DFA, NFA": ["Finite automata"],
+  "minimization, regular expressions": ["Finite automata", "Regular expressions"],
+  "regular-language properties, pumping lemma": ["Regular language properties"],
+  "regular languages mixed practice": ["Finite automata", "Regular expressions", "Regular language properties"],
+  CFG: ["CFG"],
+  PDA: ["PDA"],
+  "Turing machines, undecidability": ["Turing machines", "Undecidability"],
+  "layering, switching": ["Layering", "Switching"],
+  "data link": ["Data link"],
+  "IPv4 and CIDR, routing": ["IPv4 and CIDR", "Routing"],
+  "TCP, DNS, HTTP": ["TCP", "DNS", "HTTP"],
+  "lexical analysis": ["Lexical analysis"],
+  parsing: ["Parsing"],
+  "syntax-directed translation, intermediate code": ["Syntax-directed translation", "Intermediate code"],
+  "optimization, data flow": ["Optimization", "Data flow"],
+  "lexical analysis, parsing, SDT, intermediate code, optimization, data flow": ["Lexical analysis", "Parsing", "Syntax-directed translation", "Intermediate code", "Optimization", "Data flow"],
+};
+
+const t = (subject: string, block: number, label: string, testScope?: string): P1 => {
+  const topics = SYL[label];
+  if (!topics) throw new Error(`No syllabus topics for plan label "${label}"`);
+  return { subject, block, label, topics, testScope };
+};
 
 // Phase 1 study map (13 Nov to 29 Dec). 30 Dec is catch-up and 31 Dec is a full paper.
 const PHASE1: Record<string, P1> = {
@@ -184,7 +237,7 @@ export function generatePlan(): PlanDay[] {
       const p1 = PHASE1[date];
       const common = { ...base, phase: 1 as const, errorLogTask: "Log cause and one-line fix for every wrong or skipped question from today" };
       if (date === "2026-11-14") {
-        d = { ...common, block: 1, fixed: true, study: { title: `${p1.subject}: ${p1.topics.join(", ")} (light)`, subject: p1.subject, topics: p1.topics },
+        d = { ...common, block: 1, fixed: true, study: { title: `${p1.subject}: ${p1.label} (light)`, subject: p1.subject, topics: p1.topics },
           sittings: [full("2026-cs1", "Baseline full paper 2026 CS-1")] };
       } else if (date === "2026-12-31") {
         d = { ...common, block: 7, fixed: true, study: { title: "Light: formula sheet skim" }, sittings: [full("2017-set1")] };
@@ -194,13 +247,13 @@ export function generatePlan(): PlanDay[] {
           ? { slot: 1, kind: "topicDrill", label: "Drill: weakest subject", n: 20, minutes: 55, weakest: 1 }
           : p1.testScope
             ? { slot: 1, kind: "weeklyTest", label: `Weekly test: ${p1.subject} (${p1.testScope})`, n: 30, minutes: 90, subject: p1.subject, topics: topicsSoFar(p1.subject, date) }
-            : { slot: 1, kind: "topicDrill", label: `Drill: ${p1.topics.join(", ")}`, n: 20, minutes: 55, subject: p1.subject, topics: p1.topics };
+            : { slot: 1, kind: "topicDrill", label: `Drill: ${p1.label}`, n: 20, minutes: 55, subject: p1.subject, topics: p1.topics };
         const s2 = dow === "Wed" ? sprint(S.APT, "Aptitude") : (() => {
           const m = MATHS[mathsIdx++ % MATHS.length];
           return sprint(m.subject, m.label, m.mathsTopic);
         })();
         d = { ...common, block: catchUp ? 7 : p1.block, fixed: false,
-          study: catchUp ? { title: "Catch-up: weakest subject from the error log", weakest: 1 } : { title: `${p1.subject}: ${p1.topics.join(", ")}`, subject: p1.subject, topics: p1.topics },
+          study: catchUp ? { title: "Catch-up: weakest subject from the error log", weakest: 1 } : { title: `${p1.subject}: ${p1.label}`, subject: p1.subject, topics: p1.topics },
           sittings: [s1, s2] };
       }
     } else if (date <= "2027-01-14") {
