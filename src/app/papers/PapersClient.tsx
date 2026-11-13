@@ -199,6 +199,12 @@ export function PapersClient() {
           ) : (
             <span className="muted self-center text-xs">link to mark</span>
           )}
+          <Link className="rounded border px-2 py-1" style={{ borderColor: "var(--border)" }} href={`/papers/${encodeURIComponent(p._id)}/keys`}>
+            Keys
+          </Link>
+          <Link className="rounded border px-2 py-1" style={{ borderColor: "var(--border)" }} href={`/papers/${encodeURIComponent(p._id)}/tag`}>
+            Tag
+          </Link>
         </div>
       </li>
     );
@@ -208,9 +214,14 @@ export function PapersClient() {
     <main className="mx-auto max-w-3xl space-y-5 px-4 py-6">
       <header className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">Link papers on this device</h1>
-        <Link href="/" className="muted text-sm underline">
-          Today
-        </Link>
+        <nav className="flex gap-4 text-sm">
+          <Link href="/syllabus" className="muted underline">
+            Syllabus
+          </Link>
+          <Link href="/" className="muted underline">
+            Today
+          </Link>
+        </nav>
       </header>
 
       <p className="muted text-sm">

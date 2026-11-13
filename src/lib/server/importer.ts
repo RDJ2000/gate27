@@ -1,7 +1,8 @@
 import type { Db } from "mongodb";
 import type { ImportFileT } from "@/core/importFile";
-import { inSyllabus2027, isValidTag } from "@/core/syllabus";
+import { effectiveIn2027, isValidTag } from "@/core/syllabus";
 import { getPaper } from "./papers";
+import { loadOverrides } from "./settings";
 
 export interface ImportResult {
   paperId: string;
@@ -35,6 +36,7 @@ export async function importPaper(db: Db, file: ImportFileT, opts: { overwriteRe
   if (file.questions.some((q) => q.number > max)) throw new ImportError(`Question numbers must be 1..${max}`);
 
   const now = new Date();
+  const overrides = await loadOverrides(db);
   let tagsApplied = 0;
   let regionsKept = 0;
 
@@ -72,7 +74,7 @@ export async function importPaper(db: Db, file: ImportFileT, opts: { overwriteRe
         : {
             subject,
             topic,
-            inSyllabus2027: inSyllabus2027(subject, topic),
+            inSyllabus2027: effectiveIn2027(subject, topic, overrides),
             tagSource: "auto",
             ...(q.tagConfidence !== undefined ? { tagConfidence: q.tagConfidence } : {}),
           }),

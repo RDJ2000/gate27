@@ -1,6 +1,7 @@
 import type { Db } from "mongodb";
 import { z } from "zod";
-import { inSyllabus2027, isValidTag } from "@/core/syllabus";
+import { effectiveIn2027, isValidTag, type SyllabusOverrides } from "@/core/syllabus";
+import { loadOverrides } from "./settings";
 import { isValidRegion } from "@/core/regions";
 
 export const RegionIn = z
@@ -28,7 +29,7 @@ export type QuestionInput = z.infer<typeof QuestionIn>;
 export const questionId = (paperId: string, n: number) => `${paperId}:${n}`;
 
 /** Upsert fields of a question without touching its answer key. */
-export function upsertOp(paperId: string, number: number, q: QuestionInput) {
+export function upsertOp(paperId: string, number: number, q: QuestionInput, overrides: SyllabusOverrides = {}) {
   const set: Record<string, unknown> = {
     section: q.section,
     marks: q.marks,
@@ -41,7 +42,7 @@ export function upsertOp(paperId: string, number: number, q: QuestionInput) {
   if (q.subject !== undefined) set.subject = q.subject;
   if (q.topic !== undefined) set.topic = q.topic;
   if (q.tagSource !== undefined) set.tagSource = q.tagSource;
-  if (q.subject !== undefined || q.topic !== undefined) set.inSyllabus2027 = inSyllabus2027(q.subject, q.topic);
+  if (q.subject !== undefined || q.topic !== undefined) set.inSyllabus2027 = effectiveIn2027(q.subject, q.topic, overrides);
   return {
     updateOne: {
       filter: { _id: questionId(paperId, number) as never },
@@ -60,7 +61,8 @@ export async function listQuestions(db: Db, paperId: string) {
 
 export async function putQuestions(db: Db, paperId: string, items: { number: number; q: QuestionInput }[]) {
   if (!items.length) return 0;
-  const res = await db.collection("questions").bulkWrite(items.map((i) => upsertOp(paperId, i.number, i.q)) as never, { ordered: false });
+  const overrides = await loadOverrides(db);
+  const res = await db.collection("questions").bulkWrite(items.map((i) => upsertOp(paperId, i.number, i.q, overrides)) as never, { ordered: false });
   return res.upsertedCount + res.modifiedCount;
 }
 

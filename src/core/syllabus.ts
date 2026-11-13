@@ -87,6 +87,17 @@ export function inSyllabus2027(subject: string | null | undefined, topic: string
   return topicsOf(subject).find((x) => x.name === topic)?.in2027 ?? true;
 }
 
+/** User overrides of the 2027 flag, keyed "Subject|Topic". Stored in the settings document. */
+export type SyllabusOverrides = Record<string, boolean>;
+export const overrideKey = (subject: string, topic: string) => `${subject}|${topic}`;
+
+/** In syllabus after applying the user's overrides; unknown topics count as in syllabus. */
+export function effectiveIn2027(subject: string | null | undefined, topic: string | null | undefined, overrides: SyllabusOverrides = {}): boolean {
+  if (!subject || !topic) return true;
+  const o = overrides[overrideKey(subject, topic)];
+  return o !== undefined ? o : inSyllabus2027(subject, topic);
+}
+
 export interface TagOption {
   subject: string;
   topic: string | null;
