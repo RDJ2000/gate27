@@ -1,5 +1,6 @@
 import { PLAN_END, PLAN_START, generatePlan, todayIn, type PlanDay } from "@/core/plan/generate";
 import Link from "next/link";
+import { ActiveSittings } from "./ActiveSittings";
 import { LogoutButton } from "./LogoutButton";
 
 export const dynamic = "force-dynamic";
@@ -55,12 +56,20 @@ export default function TodayPage() {
       <header className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">GATE CS 2027</h1>
         <nav className="flex items-center gap-4 text-sm">
+          <Link href="/drill" className="underline">
+            Drill
+          </Link>
+          <Link href="/sittings" className="underline">
+            Sittings
+          </Link>
           <Link href="/papers" className="underline">
             Papers
           </Link>
           <LogoutButton />
         </nav>
       </header>
+
+      <ActiveSittings />
 
       <section aria-labelledby="today-h" className="space-y-2">
         <h2 id="today-h" className="font-semibold">

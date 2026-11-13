@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { linkState } from "@/core/link";
 import { ImportFile } from "@/core/importFile";
@@ -29,6 +29,7 @@ const BADGE: Record<string, { text: string; color: string }> = {
 
 export function PapersClient() {
   const params = useSearchParams();
+  const router = useRouter();
   const highlight = params.get("link");
   const [papers, setPapers] = useState<Paper[]>([]);
   const [local, setLocal] = useState<Map<string, PdfRec>>(new Map());
@@ -144,6 +145,21 @@ export function PapersClient() {
     setBusy(false);
   }
 
+  /** Freeze a full paper's questions and open the pre-start screen. Needs the PDF linked on this device. */
+  async function takeFull(paperId: string) {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/sittings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "full", paperId, linkedPaperIds: [...local.keys()] }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error ?? `Could not set up the paper (${res.status})`);
+      router.push(`/exam/${j.sitting._id}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not set up the paper");
+      setBusy(false);
+    }
+  }
+
   async function addCustom(e: React.FormEvent) {
     e.preventDefault();
     if (!customTitle.trim()) return;
@@ -198,6 +214,11 @@ export function PapersClient() {
             </Link>
           ) : (
             <span className="muted self-center text-xs">link to mark</span>
+          )}
+          {l && p.kind === "official" && (
+            <button className="rounded border px-2 py-1" style={{ borderColor: "var(--border)" }} disabled={busy} onClick={() => void takeFull(p._id)}>
+              Take full paper
+            </button>
           )}
           <Link className="rounded border px-2 py-1" style={{ borderColor: "var(--border)" }} href={`/papers/${encodeURIComponent(p._id)}/keys`}>
             Keys
