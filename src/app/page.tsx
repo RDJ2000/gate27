@@ -20,8 +20,17 @@ export default function TodayPage() {
           <Link href="/papers" className="underline">
             Papers
           </Link>
+          <Link href="/dashboard" className="underline">
+            Dashboard
+          </Link>
+          <Link href="/errors" className="underline">
+            Errors
+          </Link>
           <Link href="/syllabus" className="underline">
             Syllabus
+          </Link>
+          <Link href="/data" className="underline">
+            Data
           </Link>
           <LogoutButton />
         </nav>

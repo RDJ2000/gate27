@@ -234,6 +234,32 @@ export async function prepareDrill(db: Db, input: Extract<PrepareInput, { mode: 
   });
 }
 
+/** Freeze a sitting made of specific questions (a re-solve). Order follows `qids`. */
+export async function prepareFromQids(
+  db: Db,
+  qids: string[],
+  opts: { title: string; minutes: number; kind?: SittingKind; notes?: string[]; planDayId?: number },
+  now = Date.now(),
+): Promise<SittingDoc> {
+  const docs = await db.collection("questions").find({ _id: { $in: qids as never[] } }).toArray();
+  const byId = new Map(docs.map((d) => [String(d._id), d]));
+  const qsnap = qids.map((id) => byId.get(id)).filter(Boolean).map((d) => snapFromDoc(d!));
+  if (!qsnap.length) throw new SittingError("None of those questions exist any more.", 400, "empty-pool");
+  return insertPrepared(db, {
+    kind: opts.kind ?? "resolve",
+    title: opts.title,
+    ...(opts.planDayId ? { planDayId: opts.planDayId } : {}),
+    status: "prepared",
+    createdAt: new Date(now),
+    durationMs: opts.minutes * MS_PER_MIN,
+    rev: 0,
+    lastSeq: 0,
+    qsnap,
+    answers: {},
+    ...(opts.notes?.length ? { notes: opts.notes } : {}),
+  });
+}
+
 // ---------- lifecycle ----------
 
 /** Start the clock. Idempotent: starting an active or finished sitting returns it unchanged. */
@@ -302,9 +328,23 @@ export async function submitSitting(db: Db, id: string, now = Date.now()): Promi
       { _id, status: "active", rev: doc.rev },
       { $set: { status: "submitted", result, submittedAt: expired ? doc.deadlineAt : new Date(now), submitReason: expired ? "expired" : "manual" } },
     );
-    if (res.matchedCount === 1) return (await col.findOne({ _id }))!;
+    if (res.matchedCount === 1) {
+      const final = (await col.findOne({ _id }))!;
+      if (final.kind === "resolve" && final.result) await autoResolveErrors(db, final);
+      return final;
+    }
   }
   throw new SittingError("Could not submit; try again.", 409, "conflict");
+}
+
+/** A re-solve sitting closes the error-log entries for the questions it got right. Best effort: never blocks a submit. */
+async function autoResolveErrors(db: Db, doc: SittingDoc): Promise<void> {
+  try {
+    const right = doc.result!.perQuestion.filter(([, st]) => st === "correct" || st === "bonus").map(([qid]) => qid);
+    if (right.length) await db.collection("errorLog").updateMany({ questionId: { $in: right }, resolvedAt: { $exists: false } }, { $set: { resolvedAt: doc.submittedAt ?? new Date() } });
+  } catch {
+    /* ignore */
+  }
 }
 
 /** Submit every active sitting whose deadline has passed (called when opening Today or the dashboard). */

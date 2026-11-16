@@ -71,8 +71,14 @@ export function PapersClient() {
     setError("");
     const unresolved: Analyzed[] = [];
     try {
+      // the paper list may not have arrived yet if files are dropped right after the page opens
+      let list = papers;
+      if (!list.length) {
+        const r = await fetch("/api/papers");
+        if (r.ok) list = (await r.json()).papers;
+      }
       for (const f of pdfs) {
-        const a = await analyzeFile(f, papers);
+        const a = await analyzeFile(f, list);
         if (a.error) {
           addLog(`${f.name}: ${a.error}`);
           continue;
@@ -82,7 +88,7 @@ export function PapersClient() {
           unresolved.push({ ...a, paperId: null });
           continue;
         }
-        const target = papers.find((p) => p._id === paperId);
+        const target = list.find((p) => p._id === paperId);
         if ((a.mismatch || (forcePaper && target?.sha256 && target.sha256 !== a.sha256)) || a.suspectKey) {
           unresolved.push({ ...a, paperId, mismatch: !!(target?.sha256 && target.sha256 !== a.sha256) });
           continue;
