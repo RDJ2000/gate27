@@ -1,6 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "study-site", "runtimeExecutable": "node", "runtimeArgs": ["study-site/serve.mjs"], "port": 5180 }
+    { "name": "study-site", "runtimeExecutable": "node", "runtimeArgs": ["serve.mjs"], "port": 5180 }
   ]
 }
